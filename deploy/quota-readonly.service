@@ -1,0 +1,22 @@
+[Unit]
+Description=Quota Read-Only Dashboard (Magpie)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=quota
+Group=quota
+EnvironmentFile=/etc/quota-readonly/quota-readonly.env
+ExecStart=/opt/quota-readonly/quota-readonly
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+MemoryHigh=128M
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

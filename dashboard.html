@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>GPT 请求与额度</title>
+<!-- Adapted styles, revision dc5d8f2b.
+MIT License
+
+Copyright (c) 2026 yetone
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<style>
+.led-dash { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.led-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.led-strip .blk { min-width: 0; padding: 11px 15px 10px; }
+.led-strip .blk + .blk { border-left: 1px solid var(--line-2); }
+.led-strip .k { display: block; font-size: 11px; color: var(--muted); }
+.led-strip .v { display: block; margin-top: 2px; font-size: 22px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.led-strip .v.cost { color: var(--green); }
+.led-trend { padding: 10px 14px 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.led-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-bottom: 8px; }
+.led-body { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 272px; gap: 18px; }
+.led-chart { min-width: 0; }
+.led-rank { min-width: 0; display: flex; flex-direction: column; gap: 1px; align-content: start; }
+:root {
+  color-scheme:light dark; --bg:#f4f4f6; --card:#fff; --fg:#1c1c21; --muted:#62626c;
+  --line:#e3e3e8; --line-2:#ececf0; --track:#e6e6eb; --accent:#4f46e5; --green:#157a49;
+  --c2:#0980b5; --c3:#098364; --c4:#b57712; --c5:#c34085; --error:#a43c38;
+}
+@media(prefers-color-scheme:dark){:root{--bg:#1a1a1e;--card:#232327;--fg:#ededf1;--muted:#b0b0bb;--line:#3c3c44;--line-2:#333339;--track:#36363d;--accent:#a5b4fc;--green:#6fd99b;--c2:#65c5ed;--c3:#65d3aa;--c4:#edc776;--c5:#e099c3;--error:#ffaaa4}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 -apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1100px;margin:auto;padding:clamp(14px,3vw,34px)} h1,h2,p,ol,figure,dl,dd{margin:0} h1{font-size:24px;letter-spacing:-.035em} h2{font-size:15px;letter-spacing:-.01em}
+header,.controls,.seg,.section-head{display:flex;align-items:center;gap:10px}header{justify-content:space-between;flex-wrap:wrap;margin:0 0 16px}.meta,.note,.data-note,footer,dt,.reset{color:var(--muted);font-size:12px}.controls label{display:flex;align-items:center;gap:5px}select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:7px;padding:4px;min-height:32px}input{accent-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.led-strip{grid-template-columns:repeat(4,minmax(0,1fr))}.led-strip .k{font-size:12px}.led-strip .blk{padding:12px 16px}.led-trend{padding:16px}.led-bar{justify-content:space-between;gap:8px}.seg{border:0;margin:0;padding:3px;background:var(--track);border-radius:8px;gap:2px}.seg label{position:relative}.seg input{position:absolute;clip-path:inset(50%);width:1px;height:1px}.seg span{display:block;padding:4px 11px;border-radius:6px;font-size:12px;cursor:pointer}.seg input:checked+span{background:var(--card);box-shadow:0 1px 3px #0002;font-weight:600}.seg input:focus-visible+span{outline:2px solid var(--accent)}
+.led-body{grid-template-columns:minmax(0,1fr) minmax(240px,31%);gap:24px}.led-rank{border-left:1px solid var(--line-2);padding-left:16px}.led-rank h2{margin:4px 0 10px}.plot{height:184px;display:flex;gap:3px;align-items:stretch;background:repeating-linear-gradient(to top,var(--line-2) 0 1px,transparent 1px 25%);border-bottom:1px solid var(--line)}.day{flex:1;position:relative;min-width:0;display:flex;align-items:end;justify-content:center}.day svg{width:min(50%,40px);display:block;fill:var(--accent);border-radius:3px 3px 0 0}.day:last-child svg{opacity:.68}.day b{position:absolute;bottom:var(--height);margin-bottom:3px;font-size:12px;font-weight:550;white-space:nowrap}.ticks{display:flex;gap:3px;text-align:center}.ticks div{flex:1;padding:5px 0 0;color:var(--muted);font-size:11px}.ticks small{display:block;color:var(--error);font-size:11px}.note,.data-note{margin-top:10px}
+.rank{padding:0;list-style:none}.rank li{display:grid;grid-template-columns:minmax(0,1fr) auto 48px;gap:4px 6px;margin:0 0 9px;align-items:baseline}.rank .name{font:12px/1.4 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}.count,.pct{font-size:12px;text-align:right}.pct{color:var(--muted)}.rail{grid-column:1/-1;height:4px;background:var(--line-2);border-radius:3px;overflow:hidden}.rail i{display:block;height:100%;background:var(--accent)}.rank li:nth-child(5n+2) i{background:var(--c2)}.rank li:nth-child(5n+3) i{background:var(--c3)}.rank li:nth-child(5n+4) i{background:var(--c4)}.rank li:nth-child(5n) i{background:var(--c5)}summary{color:var(--muted);cursor:pointer;font-size:12px;padding:4px 0}
+.grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px}.panel{background:var(--card);padding:15px 16px;border:1px solid var(--line);border-radius:12px;min-width:0}table{border-collapse:collapse;width:100%;margin-top:8px}th,td{font-size:13px;padding:6px 1px;text-align:right;border-bottom:1px solid var(--line-2)}th{font-weight:500}th:first-child{text-align:left}thead{color:var(--muted)}.balance{margin-top:8px}.balance strong{font-size:28px;letter-spacing:-.035em}.balance span{color:var(--muted);margin-left:6px}meter{width:100%;height:12px}dl div{display:flex;align-items:baseline;justify-content:space-between;gap:6px;padding:5px 0;border-bottom:1px solid var(--line-2)}dd{text-align:right}.reset{display:block}footer{margin-top:10px}
+@media(max-width:700px){.grid,.led-body{grid-template-columns:minmax(0,1fr)}.led-body{gap:12px}.led-rank{border-left:0;border-top:1px solid var(--line-2);padding:12px 0 0}.led-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.led-strip .blk:nth-child(3){border-left:0}.led-strip .blk:nth-child(n+3){border-top:1px solid var(--line-2)}.plot{height:144px}.day b,.ticks small{font-size:10px}.controls{font-size:13px}.led-bar{align-items:center}.led-strip .v{font-size:20px}.panel,.led-trend{padding:12px}}
+.quota + .quota{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}.balance strong{font-size:24px}.status{margin-bottom:8px;color:var(--error)}.status:empty{display:none}.seg span{min-height:32px;display:flex;align-items:center}.data-note,.meta{line-height:1.6}@media(max-width:420px){.led-strip .v{font-size:clamp(15px,4.6vw,19px);overflow-wrap:anywhere}.day b{max-width:100%;overflow:hidden;text-overflow:ellipsis}.seg span{min-height:40px}.ticks div{min-width:0}.controls{flex-wrap:wrap}td{overflow-wrap:anywhere}table{table-layout:fixed}}
+</style></head><body><main>
+<header><div><h1>GPT 用量</h1><p class="meta" id="stamp"></p></div><div class="controls"><label>统计区间<select id="range"></select></label><label><input id="exact" type="checkbox">完整数字</label></div></header>
+<p id="status" class="status" role="status">{{if .Stale}}采集暂时失败，显示上次成功的数据。{{end}}</p><noscript>启用 JavaScript 后可查看这份快照及切换区间。</noscript>
+<div class="led-dash"><section class="led-strip" aria-label="区间概览">
+<div class="blk"><span class="k">GPT 请求</span><strong class="v" id="total"></strong></div>
+<div class="blk"><span class="k">请求失败率</span><strong class="v" id="failure-rate"></strong></div>
+<div class="blk"><span class="k">全部上游缓存命中率</span><strong class="v" id="hit-rate"></strong></div>
+<div class="blk"><span class="k">预估费用</span><strong class="v cost" id="cost"></strong></div></section>
+<section class="led-trend"><div class="led-bar"><h2>每日请求</h2></div>
+<div class="led-body"><div class="led-chart"><figure aria-label="每日 GPT 请求量和失败数"><div class="plot" id="plot"></div><div class="ticks" id="ticks" aria-hidden="true"></div></figure><p class="note" id="summary"></p></div>
+<div class="led-rank"><div class="led-bar"><h2>请求分布</h2><fieldset class="seg" aria-label="请求分布维度"><label><input type="radio" name="dimension" value="models" checked><span>按模型</span></label><label><input type="radio" name="dimension" value="agents"><span>按客户端</span></label><label><input type="radio" name="dimension" value="providers"><span>按上游</span></label></fieldset></div><ol id="rank" class="rank"></ol><details id="more"><summary id="more-label"></summary><ol class="rank" start="6" id="tail"></ol></details></div></div></section></div>
+<div class="grid"><section class="panel"><h2>Token 用量</h2><table><thead><tr><th scope="col">项目</th><th scope="col">Codex 上游</th><th scope="col">全部上游</th></tr></thead><tbody id="usage"></tbody></table><p class="note" id="unpriced"></p><p class="data-note" id="method"></p></section>
+<section class="panel" id="accounts"><h2>Codex 额度</h2>
+{{range .Accounts}}<article class="quota"><p class="meta">{{.Plan}}{{if gt (len $.Accounts) 1}} · {{.Alias}}{{end}}</p>
+{{range .Windows}}<p class="balance"><strong>{{printf "%.0f" .Remaining}}%</strong> <span>{{.WindowDisplay}}剩余</span></p><meter min="0" max="100" value="{{.Remaining}}" aria-label="剩余额度"></meter>
+<dl><div><dt>下次重置</dt><dd>{{.ResetDisplay}}<time class="reset" datetime="{{.ResetAt}}"></time></dd></div></dl>{{else}}<p>暂无额度窗口</p>{{end}}
+<dl><div><dt>重置次数</dt><dd>{{.ResetCredits}}</dd></div>{{if .Balance}}<div><dt>剩余积分</dt><dd>{{.Balance}}</dd></div>{{end}}</dl>{{if .RefreshedAt}}<p class="data-note">额度更新于 <time data-updated="{{.RefreshedAt}}"></time></p>{{end}}</article>{{else}}<p>暂无账号数据</p>{{end}}
+</section></div></main>
+<script type="application/json" id="snapshot">{{.Dashboard}}</script>
+<script>
+let DATA=JSON.parse(document.getElementById('snapshot').textContent);
+const el = id => document.getElementById(id);
+const full = value => value.toLocaleString('zh-CN',{maximumFractionDigits:2});
+function number(value) {
+  if (!el('exact').checked) {
+    for (const [scale,unit] of [[1e8,'亿'],[1e4,'万'],[1e3,'千']]) {
+      if (value >= scale) return full(value / scale) + unit;
+    }
+  }
+  return full(value);
+}
+function share(value,total) {
+  if (!total) return '无数据';
+  const pct = 100 * value / total;
+  return pct > 0 && pct < 0.1 ? '<0.1%' : pct.toFixed(1) + '%';
+}
+function render() {
+  const days = el('range').value;
+  const row = DATA.ranges[days];
+  const {totals:all,codex} = row;
+  const peak = Math.max(1,...row.daily.map(day => day.calls));
+  el('total').textContent = number(all.calls);
+  el('failure-rate').textContent = all.calls ? (100*all.errors/all.calls).toFixed(2)+'%' : '无数据';
+  el('summary').textContent = `区间内失败 ${full(all.errors)} 次。按 UTC+9 分日，最后一天截至快照时间。`;
+  el('plot').replaceChildren();
+  el('ticks').replaceChildren();
+  for (const day of row.daily) {
+    const column = document.createElement('div');
+    const height = 86 * day.calls / peak + '%';
+    column.className = 'day';
+    column.dataset.date = day.date;
+    column.style.setProperty('--height',height);
+    column.tabIndex = 0;
+    column.setAttribute('role','img');
+    column.title = `${day.date}，请求 ${full(day.calls)} 次，失败 ${full(day.errors)} 次`;
+    column.setAttribute('aria-label',column.title);
+    column.innerHTML = `<svg aria-hidden="true" style="height:${height}" viewBox="0 0 1 1" preserveAspectRatio="none"><rect width="1" height="1"/></svg><b>${number(day.calls)}</b>`;
+    el('plot').append(column);
+    const tick = document.createElement('div');
+    tick.innerHTML = `${day.date.slice(5).replace('-','/')}<small>失败 ${day.errors}</small>`;
+    el('ticks').append(tick);
+  }
+  const entries = row[document.querySelector('input[name=dimension]:checked').value].filter(item=>item.calls>0);
+  el('rank').replaceChildren();
+  el('tail').replaceChildren();
+  entries.forEach(({id:name,calls:n},index) => {
+    const item = document.createElement('li');
+    item.innerHTML = `<span class="name"></span><span class="count">${number(n)}</span><span class="pct"></span><span class="rail" aria-hidden="true"><i style="width:${100*n/all.calls}%"></i></span>`;
+    item.firstElementChild.textContent = ({codex:'Codex',claude:'Claude',pi:'Pi',openai:'OpenAI',copilot:'Copilot',other:'其他'})[name] || name;
+    item.querySelector('.pct').textContent = share(n,all.calls);
+    item.title = full(n) + ' 次';
+    el(index < 5 ? 'rank' : 'tail').append(item);
+  });
+  el('more').hidden = entries.length <= 5;
+  el('more-label').textContent = `其余 ${Math.max(0,entries.length-5)} 项`;
+  const hit = r => r.input+r.cache_read ? (100*r.cache_read/(r.input+r.cache_read)).toFixed(2)+'%' : '无数据';
+  const metrics = [['请求数','calls'],['输入 Token','input'],['输出 Token','output'],['缓存读取 Token','cache_read'],['缓存命中率','hit']];
+  el('usage').innerHTML = metrics.map(([label,key]) => `<tr><th scope="row">${label}</th>${[codex,all].map(r=>`<td>${key==='hit'?hit(r):number(r[key])}</td>`).join('')}</tr>`).join('');
+  el('method').textContent = '命中率按输入 Token 计算，分母含缓存读取。';
+  el('hit-rate').textContent = hit(all);
+  el('cost').textContent = '$'+full(all.cost);
+  el('unpriced').textContent = `未计价请求 ${full(all.unpriced)} 次。`;
+
+}
+for (const days of Object.keys(DATA.ranges)) el('range').add(new Option(`近 ${days} 天`,days));
+el('range').value = '7';
+const clock=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+function times(){
+  for(const node of document.querySelectorAll('time[datetime]')){
+    const reset=Date.parse(node.dateTime);const minutes=Math.ceil((reset-Date.now())/60000);
+    node.textContent=!Number.isFinite(reset)?'':minutes<=0?'已到重置时间，等待额度更新':`还剩 ${Math.floor(minutes/60)} 小时 ${minutes%60} 分钟`;
+  }
+  for(const node of document.querySelectorAll('[data-updated]')){const stamp=Date.parse(node.dataset.updated);node.textContent=Number.isFinite(stamp)?clock.format(stamp)+' 北京时间':'待更新';}
+}
+function stamp(){el('stamp').textContent=`${clock.format(new Date(DATA.generated_at))} 北京时间更新 · 每 ${DATA.refresh_seconds/60} 分钟采集`}
+let timer,loading=false;
+function nextPoll(data){return data.stale?60000:Math.max(5000,Date.parse(data.next_refresh_at)-Date.now())}
+function schedule(delay){clearTimeout(timer);timer=setTimeout(refresh,delay)}
+async function refresh(){
+  if(loading||document.hidden)return;loading=true;let delay=DATA.refresh_seconds*1000;
+  try{
+    const response=await fetch(location.href,{cache:'no-store',signal:AbortSignal.timeout(15000)});
+    if(!response.ok)throw Error('unavailable');
+    const page=new DOMParser().parseFromString(await response.text(),'text/html');
+    const fresh=JSON.parse(page.getElementById('snapshot').textContent);
+    if(!fresh.ranges[el('range').value])throw Error('incomplete');
+    const changed=fresh.generated_at!==DATA.generated_at;
+    if(changed){
+      const focusedDay=document.activeElement.dataset.date;
+      DATA=fresh;el('accounts').replaceWith(page.getElementById('accounts'));stamp();render();
+      if(focusedDay) Array.from(el('plot').children).find(bar=>bar.dataset.date===focusedDay)?.focus({preventScroll:true});
+    }
+    times();
+    el('status').textContent=page.getElementById('status').textContent;delay=nextPoll(fresh);
+  }catch{el('status').textContent='刷新失败，保留上次数据。1 分钟后重试。';delay=60000}
+  finally{loading=false;schedule(delay)}
+}
+document.querySelector('main').addEventListener('change',render);
+const live=location.protocol==='http:'||location.protocol==='https:';
+document.addEventListener('visibilitychange',()=>{if(live&&!document.hidden)refresh()});
+stamp();times();render();setInterval(times,30000);if(!live){el('stamp').textContent=clock.format(new Date(DATA.generated_at))+' 北京时间 · 本地快照'}else schedule(nextPoll(DATA));
+</script></body></html>

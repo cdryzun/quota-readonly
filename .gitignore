@@ -1,0 +1,3 @@
+quota-readonly
+*.env
+.DS_Store
